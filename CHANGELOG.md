@@ -187,3 +187,9 @@
   转换指纹复用未变化页面的旧 Markdown/model，状态写入 `out/<site>/.harvest-state.json`；
   移出当前页面清单的旧页报告为 `stale`、保留文件但不进入新 OpenAPI；当前 API 页 fetch
   失败仍 fail，不用旧产物掩盖。
+- **#40 同一操作的 API 合同更新被漏报** —— 信号：腾讯电子签新增 `LimitAuthType`、
+  `SubSealType`、`FlowGroupType` 等参数时，操作集合未变，人工 diff 错报“无 API 变更”。
+  改动：新增 `harvester/baseline_diff.py`；`run.py <config> --update` 在页面采集与
+  `spec_import` 两路均对最近一次成功基线做操作、参数、请求/响应合同及活动页面清单 diff，
+  写 `changes-report.json`，并仅在成功后原子推进 `.baseline/snapshot.json`。summary/
+  description/example 变化单列为文档变化，运行失败或基线/diff 异常不推进快照且显式报错。

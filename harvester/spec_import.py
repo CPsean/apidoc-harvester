@@ -24,7 +24,7 @@ import tempfile
 
 import yaml
 
-from . import common
+from . import baseline_diff, common
 
 HTTP_METHODS = {"get", "post", "put", "delete", "patch", "head", "options", "trace"}
 
@@ -317,7 +317,34 @@ def _validate_spec_config(cfg, config_path):
         )
 
 
-def run(config_path):
+def _changes_summary(root, out, result):
+    return {
+        "status": result["status"],
+        "baseline_available": result["baseline_available"],
+        "report": os.path.relpath(
+            baseline_diff.changes_report_path(root, out), root).replace("\\", "/"),
+        "summary": result["summary"],
+    }
+
+
+def _record_changes(root, out, doc, report):
+    if not report["ok"]:
+        result = baseline_diff.write_status(
+            root, out, "skipped",
+            "current spec import failed validation; baseline was not advanced")
+        return _changes_summary(root, out, result)
+    try:
+        result = baseline_diff.record(root, out, doc)
+    except Exception as e:  # noqa: BLE001
+        result = baseline_diff.write_status(
+            root, out, "error", f"baseline diff failed: {e}")
+        report["fails"].append(f"baseline diff failed: {e}")
+        report["summary"]["fails"] = len(report["fails"])
+        report["ok"] = False
+    return _changes_summary(root, out, result)
+
+
+def run(config_path, update=False):
     with open(config_path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     _validate_spec_config(cfg, config_path)
@@ -381,6 +408,8 @@ def run(config_path):
         "warns": warns,
         "ok": not fails,
     }
+    if update:
+        report["changes"] = _record_changes(root, out, doc, report)
     rep_path = os.path.join(root, out["report"])
     os.makedirs(os.path.dirname(rep_path), exist_ok=True)
     with open(rep_path, "w", encoding="utf-8") as f:

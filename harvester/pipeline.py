@@ -5,7 +5,8 @@ import re
 
 import yaml
 
-from . import fetch, convert, extract, build_openapi, checks, common, config_loader
+from . import (baseline_diff, fetch, convert, extract, build_openapi, checks, common,
+               config_loader)
 from . import preprocess
 from . import update_state
 
@@ -78,6 +79,34 @@ def _update_report(enabled, state_file, buckets):
     }
     report.update({name: ids for name, ids in buckets.items()})
     return report
+
+
+def _changes_summary(root, out, result):
+    return {
+        "status": result["status"],
+        "baseline_available": result["baseline_available"],
+        "report": os.path.relpath(
+            baseline_diff.changes_report_path(root, out), root).replace("\\", "/"),
+        "summary": result["summary"],
+    }
+
+
+def _record_changes(root, out, doc, active_markdown_files, report):
+    if not report["ok"]:
+        result = baseline_diff.write_status(
+            root, out, "skipped",
+            "current run failed checks or page acquisition; baseline was not advanced",
+            active_markdown_files)
+        return _changes_summary(root, out, result)
+    try:
+        result = baseline_diff.record(root, out, doc, active_markdown_files)
+    except Exception as e:  # noqa: BLE001
+        result = baseline_diff.write_status(
+            root, out, "error", f"baseline diff failed: {e}", active_markdown_files)
+        report["fails"].append(f"baseline diff failed: {e}")
+        report["summary"]["fails"] = len(report["fails"])
+        report["ok"] = False
+    return _changes_summary(root, out, result)
 
 
 def run(config_path, update=False):
@@ -172,6 +201,13 @@ def run(config_path, update=False):
     report = checks.run_checks(
         cfg, models, doc, oa_errors, root,
         active_markdown_files if update else None)
+    if page_warns:
+        report["warns"] = report.get("warns", []) + page_warns
+        report["summary"]["warns"] = len(report["warns"])
+    if page_errors:
+        report["fails"] = report.get("fails", []) + page_errors
+        report["summary"]["fails"] = len(report["fails"])
+        report["ok"] = False
     if update:
         state = {
             "version": update_state.STATE_VERSION,
@@ -181,13 +217,8 @@ def run(config_path, update=False):
         update_state.save(state_file, state)
         report["update"] = _update_report(
             True, os.path.relpath(state_file, root).replace("\\", "/"), update_buckets)
-    if page_warns:
-        report["warns"] = report.get("warns", []) + page_warns
-        report["summary"]["warns"] = len(report["warns"])
-    if page_errors:
-        report["fails"] = report.get("fails", []) + page_errors
-        report["summary"]["fails"] = len(report["fails"])
-        report["ok"] = False
+        report["changes"] = _record_changes(
+            root, out, doc, active_markdown_files, report)
     _write(os.path.join(root, out["report"]),
            json.dumps(report, ensure_ascii=False, indent=2))
     return report
