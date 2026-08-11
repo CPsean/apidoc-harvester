@@ -27,6 +27,8 @@ python run.py config/adobesign.yaml      # 零依赖示例：官方 spec 直接�
 
 页面抓取产物在 `out/<site>/`：`markdown/`、`models.json`、`openapi.yaml`、`checks-report.json`。
 spec 导入产物：`openapi.yaml` + `checks-report.json`。
+维护更新时另有 `changes-report.json` 与 `.baseline/snapshot.json`：前者是新旧 API 的
+机械 diff，后者是最近一次成功运行的内部基线。
 
 > 开箱即用的示例是两个 `spec_import` 配置（`adobesign.yaml`、`docusign-esign.yaml`），只需网络。
 > 页面抓取类示例中，`fadada.yaml`（static_html）依赖**不随仓库分发**的预下载 HTML，需自备；
@@ -66,10 +68,16 @@ fetch ──→ convert ──→ extract ──→ build_openapi ──→ chec
 - `extract.py` — 正文 → 结构化接口模型（路径/方法/请求树/响应树）
 - `build_openapi.py` — 模型 → OpenAPI 3.1（类型/必填/嵌套/统一响应包装/鉴权头）+ 校验
 - `checks.py` — evaluator：结构不变量 + OpenAPI 校验 + golden 快照 diff，产出机器可读报告
+- `baseline_diff.py` — `--update` 的站点基线快照 + OpenAPI 合同/文档/页面清单 diff
 
 ## 自改进循环（the loop）
 
 `run.py` → 读 `out/<site>/checks-report.json` → 若有 fail，按 `runbook/LOOP.md` 的"信号→改哪里"表做**最小**修改（优先改 config，必要才改脚本）→ 重跑，直到全绿稳定 → 把验证过的 Markdown 冻结进 `golden/<site>/`，并在 `CHANGELOG.md` 追加一行。`CHANGELOG.md` 是循环的"记忆"。
+
+日常巡检使用 `python run.py config/<site>.yaml --update`：成功后读取
+`out/<site>/changes-report.json`，再判断是否有 API 更新。该报告比较操作、参数、请求/
+响应合同与活动 Markdown 页面；操作集合未变不代表参数或 schema 未变。首次成功更新只建立
+基线，不应据此输出"无变更"结论。
 
 ## 已验证站点（示例配置）
 

@@ -152,6 +152,13 @@ to fetch still fail the run; stale output is never used to pretend a broken fetc
 succeeded. When the site's tree/menu may have changed, run `--sync-pages` first,
 review the generated sidecar diff, then run `--update`.
 
+Every successful `--update` also writes `out/<site>/changes-report.json` and advances
+the internal `out/<site>/.baseline/snapshot.json`. The report compares the prior
+successful OpenAPI with the new one: operation additions/removals, parameter and
+request/response contract changes, and active Markdown page additions/removals. It
+separates summary/description/example edits as documentation-only changes. The first
+successful update creates the baseline only; do not interpret it as "no changes".
+
 ## preprocess
 `preprocess.table_normalizer.enabled: true` normalizes tree tables before Markdown
 conversion and OpenAPI extraction. The default mode handles `parentid` /

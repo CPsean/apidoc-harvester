@@ -101,7 +101,14 @@ sidecar diff for added/removed pages. Then run
 but reuses unchanged Markdown/models from `out/<site>/.harvest-state.json`; removed
 pages are reported as `stale` and kept on disk, but excluded from the new OpenAPI.
 API pages that fail to fetch still fail the run rather than being masked by stale
-output.
+output. Every successful update also compares the new OpenAPI with the last successful
+snapshot, writes `out/<site>/changes-report.json`, and then advances the hidden
+`out/<site>/.baseline/snapshot.json`. Read that report before claiming "no API changes":
+it detects added/removed operations, parameter/request/response contract changes, and
+active Markdown page additions/removals; summary/description/example edits are reported
+separately as documentation changes. The first successful update only establishes a
+baseline. A failed run or unreadable baseline never advances the snapshot and is exposed
+in `checks-report.json`.
 
 ### 5. Converge and record
 When page-harvesting output is green and stable, freeze the verified Markdown into

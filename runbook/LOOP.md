@@ -66,9 +66,14 @@
 - 新站点首次接入：写 config + 跑通循环。
 - checks 出现"未见过的"失败形态：扩展对应脚本。
 - 文档语义层（枚举取值、命名、矛盾修订、时序图）：模型判断后落成脚本/配置或一次性产物。
-其余情况——尤其文档增量更新——交给定时任务跑脚本 + 与上次快照 diff，自动告警，无需 Agent。
+其余情况——尤其文档增量更新——交给定时任务跑 `--update` + 读取
+`changes-report.json`，自动告警，无需 Agent。不要只比较操作数或 `(method, path)` 集合：
+共有操作新增参数、变更 requestBody/response schema 也属于 API 更新。
 
 ## 与定时任务结合
-周期性 `run.py` → 和上一份 `out/` 快照 diff → 有变化则告警（文档更新检测）。
+周期性 `python run.py config/<site>.yaml --update` → 成功时自动把当前 OpenAPI 和活动页面
+清单与 `out/<site>/.baseline/snapshot.json` 做 diff，写
+`out/<site>/changes-report.json`，再推进基线。首次成功运行只建基线；运行失败、基线损坏或
+diff 异常都不推进基线，并在 `checks-report.json` 中暴露，不能输出"无变化"。
 页面清单变更（站点目录树增删改）：跑 `python run.py config/<site>.yaml --sync-pages`
 → 审 `config/<site>.pages.yaml` 的 git diff → 再跑正常 run。

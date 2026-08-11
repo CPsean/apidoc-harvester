@@ -30,10 +30,13 @@ def main():
     # spec, ingest it directly instead of scraping pages.
     if "spec_source" in cfg:
         from harvester import spec_import
-        report = spec_import.run(config_path)
+        report = spec_import.run(config_path, update="--update" in sys.argv[2:])
     else:
         report = pipeline.run(config_path, update="--update" in sys.argv[2:])
     print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
+    if report.get("changes"):
+        print("\nCHANGES:")
+        print(json.dumps(report["changes"], ensure_ascii=False, indent=2))
     if report["fails"]:
         print("\nFAILS:")
         for f in report["fails"]:
